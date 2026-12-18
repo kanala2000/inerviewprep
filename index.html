@@ -3,91 +3,179 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PrepPulse — Open Interview & Company Intelligence Hub</title>
-  <link rel="stylesheet" href="styles.css" />
+  <title>PrepPulse — Live Google Company Intelligence Hub</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      margin: 0;
+      padding: 0;
+      background: #f1f5f9;
+      color: #0f172a;
+      line-height: 1.5;
+    }
+    header {
+      background: linear-gradient(135deg, #0f172a, #1e3a8a);
+      color: #fff;
+      padding: 1.5rem 1rem;
+      text-align: center;
+    }
+    header h1 { margin: 0; font-size: 1.7rem; }
+    header p { margin: 0.4rem auto 0; max-width: 680px; color: #cbd5e1; font-size: 0.95rem; }
+    .container { max-width: 960px; margin: 1.25rem auto; padding: 0 1rem 2rem; }
+    .card {
+      background: #fff;
+      border-radius: 14px;
+      padding: 1.2rem;
+      margin-bottom: 1rem;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.06);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 0.75rem;
+    }
+    label { font-size: 0.85rem; font-weight: 600; color: #334155; display: block; margin-bottom: 0.3rem; }
+    input, select {
+      width: 100%;
+      padding: 0.6rem 0.75rem;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 0.95rem;
+    }
+    .btn-row { display: flex; gap: 0.6rem; flex-wrap: wrap; margin-top: 0.9rem; align-items: center; }
+    button {
+      padding: 0.62rem 1.05rem;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+      background: #1a73e8;
+      color: #fff;
+    }
+    button.secondary { background: #0f766e; }
+    button.outline { background: #e2e8f0; color: #0f172a; }
+    .chips { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.8rem; }
+    .chip {
+      background: #eff6ff;
+      color: #1d4ed8;
+      border: 1px solid #bfdbfe;
+      padding: 0.3rem 0.7rem;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+    .status { font-size: 0.85rem; color: #475569; margin-top: 0.5rem; }
+    .status.ok { color: #0f766e; font-weight: 600; }
+    .status.err { color: #b91c1c; font-weight: 600; }
+    .result-item {
+      border-bottom: 1px solid #e2e8f0;
+      padding: 0.85rem 0;
+    }
+    .result-item:last-child { border-bottom: none; }
+    .result-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: #1d4ed8;
+      text-decoration: none;
+    }
+    .result-title:hover { text-decoration: underline; }
+    .result-url { font-size: 0.8rem; color: #0f766e; margin: 0.15rem 0; word-break: break-all; }
+    .result-snippet { font-size: 0.92rem; color: #334155; margin: 0.25rem 0 0; }
+    .tabs { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.8rem; }
+    .tab {
+      background: #e2e8f0;
+      color: #0f172a;
+      padding: 0.45rem 0.85rem;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+    }
+    .tab.active { background: #1e3a8a; color: #fff; }
+    .quick-links a {
+      display: inline-block;
+      margin: 0.25rem 0.4rem 0.25rem 0;
+      padding: 0.4rem 0.75rem;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      color: #0f172a;
+      text-decoration: none;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+    .quick-links a:hover { background: #e2e8f0; }
+    .empty { color: #64748b; font-size: 0.95rem; text-align: center; padding: 1.5rem 0.5rem; }
+  </style>
+  <script async src="https://cse.google.com/cse.js?cx=e729a51b08cf84f5b"></script>
 </head>
 <body>
-  <header class="app-header">
-    <div class="header-inner">
-      <div class="brand">
-        <span class="brand-badge">NO LOGIN REQUIRED</span>
-        <h1>PrepPulse</h1>
-        <p class="subtitle">Search companies and roles for curated interview questions, system design prompts, and company intelligence.</p>
-      </div>
-      <div class="quick-stats" id="quickStats" aria-live="polite"></div>
-    </div>
+  <header>
+    <h1>PrepPulse</h1>
+    <p>Search any company & role — pre-configured with Live Google Search inside the app.</p>
   </header>
 
   <main class="container">
-    <section class="search-panel" aria-label="Search Companies and Roles">
-      <div class="search-grid">
-        <div class="field-group">
+    <!-- Search Panel -->
+    <section class="card">
+      <div class="grid">
+        <div>
           <label for="companyInput">Company Name</label>
-          <input type="text" id="companyInput" list="companySuggestions" placeholder="e.g. Google, Stripe, Netflix, Amazon, Airbnb..." autocomplete="off" />
-          <datalist id="companySuggestions"></datalist>
+          <input type="text" id="companyInput" placeholder="e.g. Bosch, Citibank, PepsiCo, Amazon, TCS..." />
         </div>
-
-        <div class="field-group">
-          <label for="roleInput">Target Role</label>
-          <input type="text" id="roleInput" list="roleSuggestions" placeholder="e.g. Software Engineer, Product Manager, Data Scientist..." autocomplete="off" />
-          <datalist id="roleSuggestions"></datalist>
+        <div>
+          <label for="roleInput">Target Role (Optional)</label>
+          <input type="text" id="roleInput" placeholder="e.g. Data Analyst, Cybersecurity, Associate SE..." />
         </div>
-
-        <div class="field-group">
-          <label for="categorySelect">Focus Area</label>
-          <select id="categorySelect">
-            <option value="all">All Categories</option>
-            <option value="coding">Coding & Algorithms</option>
-            <option value="system-design">System Design & Architecture</option>
-            <option value="behavioral">Behavioral & Leadership</option>
-            <option value="product-strategy">Product & Domain Sense</option>
-          </select>
-        </div>
-
-        <div class="field-group">
-          <label for="difficultySelect">Difficulty</label>
-          <select id="difficultySelect">
-            <option value="all">Any Difficulty</option>
-            <option value="Easy">Easy</option>
-            <option value="Medium">Medium</option>
-            <option value="Hard">Hard</option>
+        <div>
+          <label for="topicSelect">What to Fetch</label>
+          <select id="topicSelect">
+            <option value="interview questions and answers">Interview Questions & Answers</option>
+            <option value="interview process rounds experience">Interview Process & Rounds</option>
+            <option value="company overview products culture latest news">Company Overview & Latest News</option>
+            <option value="salary reviews glassdoor india">Salary & Reviews (India)</option>
           </select>
         </div>
       </div>
 
-      <div class="chip-bar" id="popularChips" aria-label="Popular Searches"></div>
+      <div class="btn-row">
+        <button id="searchBtn">Search Live on Google</button>
+        <button id="clearBtn" class="outline">Clear</button>
+      </div>
+
+      <div class="chips" aria-label="Quick Companies">
+        <span class="chip" data-company="Bosch">Bosch</span>
+        <span class="chip" data-company="Amazon">Amazon</span>
+        <span class="chip" data-company="Citibank">Citibank</span>
+        <span class="chip" data-company="PepsiCo">PepsiCo</span>
+        <span class="chip" data-company="Google">Google</span>
+        <span class="chip" data-company="Microsoft">Microsoft</span>
+        <span class="chip" data-company="TCS">TCS</span>
+      </div>
+      <div id="apiStatus" class="status ok">Live Google Search API & Programmable Search Engine are pre-configured and ready.</div>
     </section>
 
-    <section class="results-layout">
-      <aside class="company-intel-card" id="companyIntelPanel" aria-live="polite">
-        <!-- Populated dynamically -->
-      </aside>
+    <!-- Results Card -->
+    <section class="card">
+      <div class="tabs">
+        <button class="tab active" data-tab="live">Live Google Results</button>
+        <button class="tab" data-tab="embed">Embedded Google Search</button>
+        <button class="tab" data-tab="links">Direct Google Shortcuts</button>
+        <button class="tab" data-tab="saved">Saved Notes (<span id="savedCount">0</span>)</button>
+      </div>
 
-      <div class="questions-column">
-        <div class="toolbar">
-          <div class="result-summary" id="resultSummary">Showing all interview questions</div>
-          <div class="toolbar-actions">
-            <button type="button" class="btn btn-secondary" id="toggleAllAnswersBtn">Expand All Guides</button>
-            <button type="button" class="btn btn-ghost" id="resetFiltersBtn">Reset</button>
-          </div>
-        </div>
-
-        <div class="tabs" role="tablist">
-          <button type="button" class="tab active" data-tab="questions" role="tab" aria-selected="true">Interview Questions</button>
-          <button type="button" class="tab" data-tab="process" role="tab" aria-selected="false">Interview Loop & Tips</button>
-          <button type="button" class="tab" data-tab="bookmarked" role="tab" aria-selected="false">Saved Practice List (<span id="bookmarkCount">0</span>)</button>
-        </div>
-
-        <div id="tabContent" class="tab-content" aria-live="polite"></div>
+      <div id="resultsContainer">
+        <div class="empty">Type any company name above and click <strong>Search Live on Google</strong>.</div>
+      </div>
+      <div id="embedContainer" style="display:none;">
+        <div class="gcse-search"></div>
       </div>
     </section>
   </main>
 
-  <footer class="app-footer">
-    <p>PrepPulse Static Web App • Instant client-side search • No authentication or account required.</p>
-  </footer>
-
-  <script src="data.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

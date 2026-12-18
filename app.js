@@ -1,414 +1,202 @@
-(function () {
-  const { companies, questions } = window.PREP_PULSE_DATA;
+const DEFAULT_API_KEY = 'AIzaSyDQ3gLnVB6zab1jVIQOsC5AEkZ1bkifQyY';
+const DEFAULT_CX = 'e729a51b08cf84f5b';
+const STORAGE_KEY_SAVED = 'preppulse_saved_items';
 
-  const state = {
-    companyQuery: "",
-    roleQuery: "",
-    category: "all",
-    difficulty: "all",
-    activeTab: "questions",
-    expandAll: false,
-    bookmarks: loadBookmarks()
-  };
+let activeTab = 'live';
+let lastResults = [];
+let lastQuery = '';
 
-  const els = {
-    quickStats: document.getElementById("quickStats"),
-    companyInput: document.getElementById("companyInput"),
-    roleInput: document.getElementById("roleInput"),
-    companySuggestions: document.getElementById("companySuggestions"),
-    roleSuggestions: document.getElementById("roleSuggestions"),
-    categorySelect: document.getElementById("categorySelect"),
-    difficultySelect: document.getElementById("difficultySelect"),
-    popularChips: document.getElementById("popularChips"),
-    companyIntelPanel: document.getElementById("companyIntelPanel"),
-    resultSummary: document.getElementById("resultSummary"),
-    toggleAllAnswersBtn: document.getElementById("toggleAllAnswersBtn"),
-    resetFiltersBtn: document.getElementById("resetFiltersBtn"),
-    tabs: Array.from(document.querySelectorAll(".tab")),
-    tabContent: document.getElementById("tabContent"),
-    bookmarkCount: document.getElementById("bookmarkCount")
-  };
+const companyInput = document.getElementById('companyInput');
+const roleInput = document.getElementById('roleInput');
+const topicSelect = document.getElementById('topicSelect');
+const resultsContainer = document.getElementById('resultsContainer');
+const embedContainer = document.getElementById('embedContainer');
+const savedCount = document.getElementById('savedCount');
 
-  function loadBookmarks() {
-    try {
-      const raw = localStorage.getItem("preppulse_bookmarks");
-      return raw ? JSON.parse(raw) : [];
-    } catch {
-      return [];
-    }
+function getSavedItems() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY_SAVED) || '[]'); }
+  catch { return []; }
+}
+
+function updateSavedCount() {
+  savedCount.textContent = getSavedItems().length;
+}
+
+function saveBookmark(item) {
+  const list = getSavedItems();
+  if (!list.some((x) => x.link === item.link)) {
+    list.unshift({ title: item.title, link: item.link, snippet: item.snippet });
+    localStorage.setItem(STORAGE_KEY_SAVED, JSON.stringify(list.slice(0, 50)));
+    updateSavedCount();
+    alert('Saved to your Saved Notes tab!');
+  } else {
+    alert('Already saved.');
+  }
+}
+
+function removeBookmark(link) {
+  const list = getSavedItems().filter((x) => x.link !== link);
+  localStorage.setItem(STORAGE_KEY_SAVED, JSON.stringify(list));
+  updateSavedCount();
+  renderCurrentTab();
+}
+
+function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function buildQuickLinksHtml(company, role) {
+  const target = [company, role].filter(Boolean).join(' ').trim() || 'software engineer';
+  const enc = (q) => 'https://www.google.com/search?q=' + encodeURIComponent(q);
+  return `
+    <div class="quick-links">
+      <p style="margin:0 0 0.5rem; font-size:0.9rem; color:#334155;">Instant live Google search links for <strong>${escapeHtml(target)}</strong>:</p>
+      <a href="${enc(target + ' interview questions and answers')}" target="_blank" rel="noopener">Interview Questions</a>
+      <a href="${enc(target + ' interview process rounds glassdoor')}" target="_blank" rel="noopener">Interview Process & Rounds</a>
+      <a href="${enc(company + ' company overview products latest news')}" target="_blank" rel="noopener">Company Overview & News</a>
+      <a href="${enc(target + ' salary india')}" target="_blank" rel="noopener">Salary (India)</a>
+      <a href="${enc(company + ' careers jobs india')}" target="_blank" rel="noopener">Latest Jobs</a>
+    </div>
+  `;
+}
+
+function renderCurrentTab() {
+  const company = companyInput.value.trim();
+  const role = roleInput.value.trim();
+
+  if (activeTab === 'embed') {
+    resultsContainer.style.display = 'none';
+    embedContainer.style.display = 'block';
+    return;
   }
 
-  function saveBookmarks() {
-    try {
-      localStorage.setItem("preppulse_bookmarks", JSON.stringify(state.bookmarks));
-    } catch {
-      // Ignore storage quota errors in restricted embeds
-    }
-  }
+  resultsContainer.style.display = 'block';
+  embedContainer.style.display = 'none';
 
-  function initSuggestionsAndStats() {
-    const uniqueRoles = Array.from(
-      new Set(questions.flatMap((q) => q.roles))
-    ).sort();
-
-    els.companySuggestions.innerHTML = companies
-      .map((c) => `<option value="${escapeHtml(c.name)}"></option>`)
-      .join("");
-
-    els.roleSuggestions.innerHTML = uniqueRoles
-      .map((r) => `<option value="${escapeHtml(r)}"></option>`)
-      .join("");
-
-    els.quickStats.innerHTML = `
-      <div class="stat-pill"><strong>${companies.length}</strong><span>Companies</span></div>
-      <div class="stat-pill"><strong>${questions.length}</strong><span>Curated Prompts</span></div>
-      <div class="stat-pill"><strong>${uniqueRoles.length}</strong><span>Roles</span></div>
-    `;
-
-    const quickPresets = [
-      { label: "Google • SWE", company: "Google", role: "Software Engineer" },
-      { label: "Amazon • Behavioral", company: "Amazon", role: "" },
-      { label: "Stripe • Backend", company: "Stripe", role: "Backend Engineer" },
-      { label: "Netflix • Systems", company: "Netflix", role: "Software Engineer" },
-      { label: "Product Manager", company: "", role: "Product Manager" }
-    ];
-
-    els.popularChips.innerHTML =
-      `<span class="chip-label">Quick Jump:</span>` +
-      quickPresets
-        .map(
-          (p, idx) =>
-            `<button type="button" class="chip" data-preset="${idx}">${escapeHtml(p.label)}</button>`
-        )
-        .join("");
-
-    els.popularChips.addEventListener("click", (e) => {
-      const btn = e.target.closest("[data-preset]");
-      if (!btn) return;
-      const preset = quickPresets[Number(btn.dataset.preset)];
-      state.companyQuery = preset.company;
-      state.roleQuery = preset.role;
-      els.companyInput.value = preset.company;
-      els.roleInput.value = preset.role;
-      render();
-    });
-  }
-
-  function resolveMatchedCompany() {
-    const q = state.companyQuery.trim().toLowerCase();
-    if (!q) return null;
-    return (
-      companies.find((c) => c.name.toLowerCase() === q) ||
-      companies.find((c) => c.name.toLowerCase().includes(q)) ||
-      null
-    );
-  }
-
-  function getFilteredQuestions() {
-    const cQuery = state.companyQuery.trim().toLowerCase();
-    const rQuery = state.roleQuery.trim().toLowerCase();
-
-    return questions.filter((item) => {
-      if (state.activeTab === "bookmarked" && !state.bookmarks.includes(item.id)) {
-        return false;
-      }
-
-      if (cQuery && !item.companyName.toLowerCase().includes(cQuery)) {
-        return false;
-      }
-
-      if (rQuery) {
-        const roleMatch = item.roles.some((r) => r.toLowerCase().includes(rQuery));
-        if (!roleMatch) return false;
-      }
-
-      if (state.category !== "all" && item.category !== state.category) {
-        return false;
-      }
-
-      if (state.difficulty !== "all" && item.difficulty !== state.difficulty) {
-        return false;
-      }
-
-      return true;
-    });
-  }
-
-  function renderCompanyIntel(company) {
+  if (activeTab === 'links') {
     if (!company) {
-      const companyCards = companies
-        .map(
-          (c) => `
-          <button type="button" class="chip" data-select-company="${escapeHtml(c.name)}">
-            ${escapeHtml(c.name)}
-          </button>`
-        )
-        .join("");
-
-      els.companyIntelPanel.innerHTML = `
-        <div class="intel-header">
-          <div class="company-avatar">IP</div>
-          <div class="intel-title">
-            <h2>Company Intelligence</h2>
-            <div class="intel-meta">Select or search a company to view briefing</div>
-          </div>
-        </div>
-        <p style="font-size:0.9rem;color:var(--text-muted);margin:0.5rem 0 0.9rem;">
-          Explore mission statements, engineering stacks, recent strategic priorities, and interview loop structures without signing in.
-        </p>
-        <div class="intel-section">
-          <h3>Available Company Profiles</h3>
-          <div class="tag-list" id="intelCompanySelector">${companyCards}</div>
-        </div>
-      `;
-
-      const selector = document.getElementById("intelCompanySelector");
-      if (selector) {
-        selector.addEventListener("click", (e) => {
-          const btn = e.target.closest("[data-select-company]");
-          if (!btn) return;
-          state.companyQuery = btn.dataset.selectCompany;
-          els.companyInput.value = state.companyQuery;
-          render();
-        });
-      }
+      resultsContainer.innerHTML = '<div class="empty">Enter a company name above to generate direct Google shortcuts.</div>';
       return;
     }
+    resultsContainer.innerHTML = buildQuickLinksHtml(company, role);
+    return;
+  }
 
-    const initials = company.name.slice(0, 2).toUpperCase();
-    els.companyIntelPanel.innerHTML = `
-      <div class="intel-header">
-        <div class="company-avatar">${escapeHtml(initials)}</div>
-        <div class="intel-title">
-          <h2>${escapeHtml(company.name)}</h2>
-          <div class="intel-meta">${escapeHtml(company.industry)}</div>
+  if (activeTab === 'saved') {
+    const saved = getSavedItems();
+    if (!saved.length) {
+      resultsContainer.innerHTML = '<div class="empty">No saved items yet. Click "Save" on any live result.</div>';
+      return;
+    }
+    resultsContainer.innerHTML = saved.map((item) => `
+      <div class="result-item">
+        <a class="result-title" href="${escapeHtml(item.link)}" target="_blank" rel="noopener">${escapeHtml(item.title)}</a>
+        <div class="result-url">${escapeHtml(item.link)}</div>
+        <p class="result-snippet">${escapeHtml(item.snippet)}</p>
+        <div class="btn-row" style="margin-top:0.45rem;">
+          <button class="outline" onclick="removeBookmark('${escapeHtml(item.link).replace(/'/g, "\\'")}')">Remove</button>
         </div>
       </div>
-      <div class="intel-meta"><strong>HQ:</strong> ${escapeHtml(company.hq)} • <strong>Scale:</strong> ${escapeHtml(company.size)}</div>
+    `).join('');
+    return;
+  }
 
-      <div class="intel-section">
-        <h3>Mission</h3>
-        <p style="margin:0;font-size:0.9rem;">${escapeHtml(company.mission)}</p>
-      </div>
+  if (!lastResults.length) {
+    resultsContainer.innerHTML = '<div class="empty">Type any company name above and click <strong>Search Live on Google</strong>.</div>';
+    return;
+  }
 
-      <div class="intel-section">
-        <h3>Core Culture & Values</h3>
-        <ul class="intel-list">
-          ${company.cultureValues.map((v) => `<li>${escapeHtml(v)}</li>`).join("")}
-        </ul>
-      </div>
-
-      <div class="intel-section">
-        <h3>Recent Strategic Focus</h3>
-        <ul class="intel-list">
-          ${company.recentFocus.map((f) => `<li>${escapeHtml(f)}</li>`).join("")}
-        </ul>
-      </div>
-
-      <div class="intel-section">
-        <h3>Core Tech Stack</h3>
-        <div class="tag-list">
-          ${company.techStack.map((t) => `<span class="tag">${escapeHtml(t)}</span>`).join("")}
+  resultsContainer.innerHTML = `
+    <div style="font-size:0.85rem; color:#475569; margin-bottom:0.5rem;">
+      Showing live Google results for: <strong>${escapeHtml(lastQuery)}</strong>
+    </div>
+    ${lastResults.map((item, idx) => `
+      <div class="result-item">
+        <a class="result-title" href="${escapeHtml(item.link)}" target="_blank" rel="noopener">${escapeHtml(item.title)}</a>
+        <div class="result-url">${escapeHtml(item.displayLink || item.link)}</div>
+        <p class="result-snippet">${escapeHtml(item.snippet)}</p>
+        <div class="btn-row" style="margin-top:0.45rem;">
+          <button class="outline" onclick="saveBookmark(lastResults[${idx}])">Save</button>
         </div>
       </div>
+    `).join('')}
+  `;
+}
+
+async function runLiveSearch() {
+  const company = companyInput.value.trim();
+  const role = roleInput.value.trim();
+  const topic = topicSelect.value;
+
+  if (!company) {
+    alert('Please enter a company name.');
+    companyInput.focus();
+    return;
+  }
+
+  lastQuery = [company, role, topic].filter(Boolean).join(' ');
+  activeTab = 'live';
+  document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === 'live'));
+  resultsContainer.style.display = 'block';
+  embedContainer.style.display = 'none';
+  resultsContainer.innerHTML = '<div class="empty">Fetching live data from Google...</div>';
+
+  try {
+    const url = `https://www.googleapis.com/customsearch/v1?key=${encodeURIComponent(DEFAULT_API_KEY)}&cx=${encodeURIComponent(DEFAULT_CX)}&q=${encodeURIComponent(lastQuery)}&num=10`;
+    const res = await fetch(url);
+    const data = await res.json();
+
+    if (data.error) {
+      throw new Error(data.error.message || 'Google API Error');
+    }
+
+    lastResults = data.items || [];
+    if (!lastResults.length) {
+      resultsContainer.innerHTML = `<div class="empty">No results returned for "${escapeHtml(lastQuery)}".</div>${buildQuickLinksHtml(company, role)}`;
+      return;
+    }
+    renderCurrentTab();
+  } catch (err) {
+    resultsContainer.innerHTML = `
+      <div class="status err" style="margin-bottom:0.75rem;">
+        API message: ${escapeHtml(err.message)} — try the <strong>Embedded Google Search</strong> tab or direct shortcuts below.
+      </div>
+      ${buildQuickLinksHtml(company, role)}
     `;
   }
+}
 
-  function renderProcessTab(company) {
-    const targets = company ? [company] : companies;
-    els.tabContent.innerHTML = targets
-      .map(
-        (c) => `
-        <article class="process-card">
-          <h3 style="margin:0 0 0.5rem;">${escapeHtml(c.name)} — Interview Loop & Preparation Playbook</h3>
-          <h4 style="margin:0.75rem 0 0.35rem;font-size:0.85rem;color:var(--text-muted);text-transform:uppercase;">Typical Stages</h4>
-          <ol class="intel-list">
-            ${c.interviewLoop.map((step) => `<li>${escapeHtml(step)}</li>`).join("")}
-          </ol>
-          <h4 style="margin:0.85rem 0 0.35rem;font-size:0.85rem;color:var(--text-muted);text-transform:uppercase;">High-Signal Interview Tips</h4>
-          <ul class="intel-list">
-            ${c.prepTips.map((tip) => `<li>${escapeHtml(tip)}</li>`).join("")}
-          </ul>
-        </article>`
-      )
-      .join("");
-  }
+document.getElementById('searchBtn').onclick = runLiveSearch;
+document.getElementById('clearBtn').onclick = () => {
+  companyInput.value = '';
+  roleInput.value = '';
+  lastResults = [];
+  renderCurrentTab();
+};
 
-  function renderQuestionsList(filtered) {
-    if (filtered.length === 0) {
-      els.tabContent.innerHTML = `
-        <div class="empty-state">
-          <strong>No matching interview prompts found.</strong>
-          <p>Try broadening your company or role search, or click Reset to view all prompts.</p>
-        </div>
-      `;
-      return;
-    }
+document.querySelectorAll('.chip').forEach((chip) => {
+  chip.onclick = () => {
+    companyInput.value = chip.dataset.company;
+    runLiveSearch();
+  };
+});
 
-    els.tabContent.innerHTML = filtered
-      .map((item) => {
-        const isSaved = state.bookmarks.includes(item.id);
-        const diffClass =
-          item.difficulty === "Easy"
-            ? "badge-easy"
-            : item.difficulty === "Hard"
-            ? "badge-hard"
-            : "badge-medium";
+document.querySelectorAll('.tab').forEach((tab) => {
+  tab.onclick = () => {
+    activeTab = tab.dataset.tab;
+    document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t === tab));
+    renderCurrentTab();
+  };
+});
 
-        return `
-        <article class="question-card" data-qid="${escapeHtml(item.id)}">
-          <div class="q-top">
-            <div class="badges">
-              <span class="badge badge-company">${escapeHtml(item.companyName)}</span>
-              <span class="badge ${diffClass}">${escapeHtml(item.difficulty)}</span>
-              <span class="tag">${escapeHtml(item.categoryLabel)}</span>
-              ${item.roles
-                .map((r) => `<span class="badge badge-role">${escapeHtml(r)}</span>`)
-                .join("")}
-            </div>
-            <button type="button" class="bookmark-btn ${isSaved ? "saved" : ""}" data-bookmark="${escapeHtml(item.id)}">
-              ${isSaved ? "★ Saved" : "☆ Save"}
-            </button>
-          </div>
-          <h3 class="q-title">${escapeHtml(item.question)}</h3>
-          <button type="button" class="guide-toggle" data-toggle-guide="${escapeHtml(item.id)}">
-            ${state.expandAll ? "Hide Structured Approach" : "View Structured Approach & Signals"}
-          </button>
-          <div class="guide-box" id="guide-${escapeHtml(item.id)}" ${state.expandAll ? "" : "hidden"}>
-            <p><strong>Recommended Approach:</strong> ${escapeHtml(item.approach)}</p>
-            <p><strong>What Interviewers Look For:</strong> ${escapeHtml(item.keySignals.join(" • "))}</p>
-          </div>
-        </article>`;
-      })
-      .join("");
-  }
+[companyInput, roleInput].forEach((el) => {
+  el.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') runLiveSearch();
+  });
+});
 
-  function render() {
-    els.bookmarkCount.textContent = String(state.bookmarks.length);
-
-    els.tabs.forEach((tab) => {
-      const active = tab.dataset.tab === state.activeTab;
-      tab.classList.toggle("active", active);
-      tab.setAttribute("aria-selected", active ? "true" : "false");
-    });
-
-    const matchedCompany = resolveMatchedCompany();
-    renderCompanyIntel(matchedCompany);
-
-    const filtered = getFilteredQuestions();
-    const scopeParts = [];
-    if (state.companyQuery.trim()) scopeParts.push(`company "${state.companyQuery.trim()}"`);
-    if (state.roleQuery.trim()) scopeParts.push(`role "${state.roleQuery.trim()}"`);
-
-    els.resultSummary.textContent =
-      state.activeTab === "process"
-        ? matchedCompany
-          ? `Interview loop & tips for ${matchedCompany.name}`
-          : `Interview loops & tips across ${companies.length} companies`
-        : `Showing ${filtered.length} question${filtered.length === 1 ? "" : "s"}${
-            scopeParts.length ? " matching " + scopeParts.join(" and ") : ""
-          }`;
-
-    els.toggleAllAnswersBtn.textContent = state.expandAll
-      ? "Collapse All Guides"
-      : "Expand All Guides";
-
-    if (state.activeTab === "process") {
-      renderProcessTab(matchedCompany);
-    } else {
-      renderQuestionsList(filtered);
-    }
-  }
-
-  function escapeHtml(str) {
-    return String(str)
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#39;");
-  }
-
-  function bindEvents() {
-    els.companyInput.addEventListener("input", (e) => {
-      state.companyQuery = e.target.value;
-      render();
-    });
-
-    els.roleInput.addEventListener("input", (e) => {
-      state.roleQuery = e.target.value;
-      render();
-    });
-
-    els.categorySelect.addEventListener("change", (e) => {
-      state.category = e.target.value;
-      render();
-    });
-
-    els.difficultySelect.addEventListener("change", (e) => {
-      state.difficulty = e.target.value;
-      render();
-    });
-
-    els.toggleAllAnswersBtn.addEventListener("click", () => {
-      state.expandAll = !state.expandAll;
-      render();
-    });
-
-    els.resetFiltersBtn.addEventListener("click", () => {
-      state.companyQuery = "";
-      state.roleQuery = "";
-      state.category = "all";
-      state.difficulty = "all";
-      state.activeTab = "questions";
-      state.expandAll = false;
-      els.companyInput.value = "";
-      els.roleInput.value = "";
-      els.categorySelect.value = "all";
-      els.difficultySelect.value = "all";
-      render();
-    });
-
-    els.tabs.forEach((tab) => {
-      tab.addEventListener("click", () => {
-        state.activeTab = tab.dataset.tab;
-        render();
-      });
-    });
-
-    els.tabContent.addEventListener("click", (e) => {
-      const toggleBtn = e.target.closest("[data-toggle-guide]");
-      if (toggleBtn) {
-        const id = toggleBtn.dataset.toggleGuide;
-        const box = document.getElementById(`guide-${id}`);
-        if (box) {
-          const isHidden = box.hasAttribute("hidden");
-          if (isHidden) {
-            box.removeAttribute("hidden");
-            toggleBtn.textContent = "Hide Structured Approach";
-          } else {
-            box.setAttribute("hidden", "");
-            toggleBtn.textContent = "View Structured Approach & Signals";
-          }
-        }
-        return;
-      }
-
-      const bookmarkBtn = e.target.closest("[data-bookmark]");
-      if (bookmarkBtn) {
-        const id = bookmarkBtn.dataset.bookmark;
-        if (state.bookmarks.includes(id)) {
-          state.bookmarks = state.bookmarks.filter((b) => b !== id);
-        } else {
-          state.bookmarks.push(id);
-        }
-        saveBookmarks();
-        render();
-      }
-    });
-  }
-
-  initSuggestionsAndStats();
-  bindEvents();
-  render();
-})();
+updateSavedCount();
