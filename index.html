@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PrepPulse — Open Interview & Company Intelligence Hub</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <span class="brand-badge">NO LOGIN REQUIRED</span>
+        <h1>PrepPulse</h1>
+        <p class="subtitle">Search companies and roles for curated interview questions, system design prompts, and company intelligence.</p>
+      </div>
+      <div class="quick-stats" id="quickStats" aria-live="polite"></div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="search-panel" aria-label="Search Companies and Roles">
+      <div class="search-grid">
+        <div class="field-group">
+          <label for="companyInput">Company Name</label>
+          <input type="text" id="companyInput" list="companySuggestions" placeholder="e.g. Google, Stripe, Netflix, Amazon, Airbnb..." autocomplete="off" />
+          <datalist id="companySuggestions"></datalist>
+        </div>
+
+        <div class="field-group">
+          <label for="roleInput">Target Role</label>
+          <input type="text" id="roleInput" list="roleSuggestions" placeholder="e.g. Software Engineer, Product Manager, Data Scientist..." autocomplete="off" />
+          <datalist id="roleSuggestions"></datalist>
+        </div>
+
+        <div class="field-group">
+          <label for="categorySelect">Focus Area</label>
+          <select id="categorySelect">
+            <option value="all">All Categories</option>
+            <option value="coding">Coding & Algorithms</option>
+            <option value="system-design">System Design & Architecture</option>
+            <option value="behavioral">Behavioral & Leadership</option>
+            <option value="product-strategy">Product & Domain Sense</option>
+          </select>
+        </div>
+
+        <div class="field-group">
+          <label for="difficultySelect">Difficulty</label>
+          <select id="difficultySelect">
+            <option value="all">Any Difficulty</option>
+            <option value="Easy">Easy</option>
+            <option value="Medium">Medium</option>
+            <option value="Hard">Hard</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="chip-bar" id="popularChips" aria-label="Popular Searches"></div>
+    </section>
+
+    <section class="results-layout">
+      <aside class="company-intel-card" id="companyIntelPanel" aria-live="polite">
+        <!-- Populated dynamically -->
+      </aside>
+
+      <div class="questions-column">
+        <div class="toolbar">
+          <div class="result-summary" id="resultSummary">Showing all interview questions</div>
+          <div class="toolbar-actions">
+            <button type="button" class="btn btn-secondary" id="toggleAllAnswersBtn">Expand All Guides</button>
+            <button type="button" class="btn btn-ghost" id="resetFiltersBtn">Reset</button>
+          </div>
+        </div>
+
+        <div class="tabs" role="tablist">
+          <button type="button" class="tab active" data-tab="questions" role="tab" aria-selected="true">Interview Questions</button>
+          <button type="button" class="tab" data-tab="process" role="tab" aria-selected="false">Interview Loop & Tips</button>
+          <button type="button" class="tab" data-tab="bookmarked" role="tab" aria-selected="false">Saved Practice List (<span id="bookmarkCount">0</span>)</button>
+        </div>
+
+        <div id="tabContent" class="tab-content" aria-live="polite"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <p>PrepPulse Static Web App • Instant client-side search • No authentication or account required.</p>
+  </footer>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
